@@ -59,6 +59,8 @@ export type Aggregate = {
     flow_count: number;
 };
 
+export type GeneralAggregate = Pick<Aggregate, 'fountain_id' | 'rating_avg' | 'general_count'>;
+
 export type SubmitRatingParams = {
     fountainId: string;
     name?: string;
@@ -119,6 +121,29 @@ export async function getAggregates(fountainId: string): Promise<Aggregate | nul
 
     if (error) throw new Error(error.message);
     return data as Aggregate | null;
+}
+
+export async function getGeneralAggregates(fountainIds: string[]): Promise<GeneralAggregate[]> {
+    if (!supabase) throw new Error('Ratings are not available (Supabase is not configured).');
+    const client = supabase;
+    const batches: string[][] = [];
+    for (let i = 0; i < fountainIds.length; i += 100) {
+        batches.push(fountainIds.slice(i, i + 100));
+    }
+
+    const results: GeneralAggregate[] = [];
+    for (let i = 0; i < batches.length; i += 4) {
+        const responses = await Promise.all(batches.slice(i, i + 4).map(batch =>
+            client.from('fountain_rating_aggregates')
+                .select('fountain_id, rating_avg, general_count')
+                .in('fountain_id', batch)
+        ));
+        for (const { data, error } of responses) {
+            if (error) throw new Error(error.message);
+            results.push(...(data as GeneralAggregate[]));
+        }
+    }
+    return results;
 }
 
 /**

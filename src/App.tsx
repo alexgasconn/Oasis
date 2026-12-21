@@ -8,11 +8,13 @@ import { CompassWidget } from './components/CompassWidget';
 import { Droplets, AlertTriangle, CheckCircle, Loader2, LocateFixed, Settings, X, WifiOff } from 'lucide-react';
 import { Fountain } from './types';
 import { getDistanceFromLatLonInKm } from './utils/distance';
+import { filterFountainsByRating } from './utils/ratings';
 import { translations, Language, UnitSystem, formatDistance } from './translations';
 
 // Custom Hooks
 import { useGeolocation } from './hooks/useGeolocation';
 import { useFountains } from './hooks/useFountains';
+import { useFountainRatings } from './hooks/useFountainRatings';
 import { useDeviceOrientation } from './hooks/useDeviceOrientation';
 import { useWakeLock } from './hooks/useWakeLock';
 import { useHaptics } from './hooks/useHaptics';
@@ -34,7 +36,8 @@ function HydrationIndicator({
   radiusKm,
   isDismissed,
   onDismiss,
-  offlinePad
+  offlinePad,
+  ratingFilterActive
 }: {
   targetLocation: { lat: number; lng: number } | null,
   isCustom: boolean,
@@ -46,7 +49,8 @@ function HydrationIndicator({
   radiusKm: number,
   isDismissed: boolean,
   onDismiss: () => void,
-  offlinePad?: boolean
+  offlinePad?: boolean,
+  ratingFilterActive: boolean
 }) {
   if (isDismissed) return null;
 
@@ -81,7 +85,7 @@ function HydrationIndicator({
       <div className={`absolute ${topClass} left-4 right-4 z-[1000] bg-red-500 text-white p-4 rounded-2xl shadow-lg text-center font-medium flex items-center justify-between gap-2`}>
         <div className="flex items-center gap-2 flex-1 justify-center">
           <AlertTriangle className="w-5 h-5" />
-          {t.noFountains.replace('{radius}', formatDistance(radiusKm, unitSystem, t))}
+          {ratingFilterActive ? t.noFountainsRating : t.noFountains.replace('{radius}', formatDistance(radiusKm, unitSystem, t))}
         </div>
         <button onClick={onDismiss} className="p-1 hover:bg-white/20 rounded-full transition-colors">
           <X className="w-5 h-5" />
@@ -124,6 +128,10 @@ function AppContent() {
   const [unitSystem, setUnitSystem] = useState<UnitSystem>(() => (localStorage.getItem('unitSystem') as UnitSystem) || 'metric');
   const [radiusKm, setRadiusKm] = useState<number>(() => Number(localStorage.getItem('radiusKm')) || 2);
   const [mapType, setMapType] = useState<'standard' | 'satellite' | 'terrain' | 'light' | 'dark'>(() => (localStorage.getItem('mapType') as any) || 'standard');
+  const [minimumRating, setMinimumRating] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('minimumRating'));
+    return [1, 2, 3, 4, 5].includes(saved) ? saved : 0;
+  });
   const [isWakeLockActive, setIsWakeLockActive] = useState(true);
 
   // UI State
@@ -138,11 +146,18 @@ function AppContent() {
   const [isFollowModeActive, setIsFollowModeActive] = useState(true);
   const { userLocation, hasInitialLocation, mapCenterCommand, setMapCenterCommand } = useGeolocation(isFollowModeActive);
   const targetLocation = customLocation || userLocation;
-  const { fountains, isLoading, error: fountainsError, retry: retryFountains } = useFountains(targetLocation, radiusKm);
+  const { fountains: nearbyFountains, isLoading, error: fountainsError, retry: retryFountains } = useFountains(targetLocation, radiusKm);
   const deviceHeading = useDeviceOrientation(isCompassActive);
   useWakeLock(isWakeLockActive);
   const { trigger: haptic } = useHaptics();
   const isOnline = useNetworkStatus();
+  const { ratings, status: loadedRatingsStatus, refresh: refreshRatings } = useFountainRatings(nearbyFountains, isOnline);
+  const ratingsStatus = !isOnline && nearbyFountains.length > 0 ? 'error' : loadedRatingsStatus;
+  const ratingFilterActive = minimumRating > 0 && ratingsStatus === 'ready';
+  const fountains = useMemo(() => {
+    if (!ratingFilterActive) return nearbyFountains;
+    return filterFountainsByRating(nearbyFountains, ratings, minimumRating);
+  }, [nearbyFountains, ratings, minimumRating, ratingFilterActive]);
   const offlinePackageStatus = useOfflinePackageStatus();
   const effectiveMapType = !isOnline && (mapType === 'satellite' || mapType === 'terrain') ? 'standard' : mapType;
 
@@ -179,7 +194,8 @@ function AppContent() {
     localStorage.setItem('unitSystem', unitSystem);
     localStorage.setItem('radiusKm', radiusKm.toString());
     localStorage.setItem('mapType', mapType);
-  }, [language, unitSystem, radiusKm, mapType]);
+    localStorage.setItem('minimumRating', minimumRating.toString());
+  }, [language, unitSystem, radiusKm, mapType, minimumRating]);
 
   const handleMapClick = useCallback((latlng: { lat: number; lng: number }) => {
     haptic('light');
@@ -258,7 +274,17 @@ function AppContent() {
         isDismissed={isIndicatorDismissed}
         onDismiss={() => { haptic('light'); setIsIndicatorDismissed(true); }}
         offlinePad={!isOnline}
+        ratingFilterActive={ratingFilterActive && nearbyFountains.length > 0}
       />
+
+      {minimumRating > 0 && ratingsStatus !== 'ready' && (
+        <div role="status" className="absolute bottom-[calc(11rem+env(safe-area-inset-bottom))] left-4 right-4 z-[1000] rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900 shadow-md flex items-center justify-between gap-2">
+          <span>{ratingsStatus === 'loading' ? t.ratingFilterLoading : t.ratingFilterUnavailable}</span>
+          {ratingsStatus === 'error' && isOnline && (
+            <button type="button" onClick={refreshRatings} className="font-semibold underline">{t.retry}</button>
+          )}
+        </div>
+      )}
 
       {/* ── Clear Custom Pin ────────────────────────────────────────────── */}
       {customLocation && (
@@ -316,6 +342,9 @@ function AppContent() {
             t={t}
             unitSystem={unitSystem}
             radiusKm={radiusKm}
+            ratings={ratings}
+            ratingsStatus={ratingsStatus}
+            ratingFilterActive={ratingFilterActive && nearbyFountains.length > 0}
           />
         )}
       </div>
@@ -381,6 +410,7 @@ function AppContent() {
         userLocation={targetLocation}
         t={t}
         unitSystem={unitSystem}
+        onRatingSaved={refreshRatings}
       />
 
       {/* ── Settings Bottom Sheet ───────────────────────────────────────── */}
@@ -454,6 +484,24 @@ function AppContent() {
                       className={`shrink-0 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all active:scale-95 ${radiusKm === value ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-600'}`}
                     >
                       {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Minimum overall rating */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">{t.ratingFilter}</label>
+                <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                  {[0, 1, 2, 3, 4, 5].map(value => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => { haptic('selection'); setMinimumRating(value); }}
+                      aria-pressed={minimumRating === value}
+                      className={`shrink-0 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all active:scale-95 ${minimumRating === value ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-600'}`}
+                    >
+                      {value === 0 ? t.ratingAll : t.ratingMinimum.replace('{n}', String(value))}
                     </button>
                   ))}
                 </div>

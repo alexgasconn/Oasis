@@ -1,8 +1,9 @@
 ﻿import { Fountain } from '../types';
 import { getDistanceFromLatLonInKm } from '../utils/distance';
-import { Navigation, Droplets, MapPin, Clock } from 'lucide-react';
+import { Navigation, Droplets, MapPin, Clock, Star } from 'lucide-react';
 import { formatDistance, UnitSystem } from '../translations';
 import { PotabilityBadge } from './PotabilityBadge';
+import type { GeneralAggregate } from '../services/supabase';
 
 interface Props {
   fountains: Fountain[];
@@ -12,6 +13,9 @@ interface Props {
   unitSystem: UnitSystem;
   radiusKm: number;
   onSelectFountain: (fountain: Fountain) => void;
+  ratings: Record<string, GeneralAggregate>;
+  ratingsStatus: 'loading' | 'ready' | 'error';
+  ratingFilterActive: boolean;
 }
 
 const WALKING_KMH = 4;
@@ -44,7 +48,7 @@ function DistanceBadge({ distKm, unitSystem, t }: { distKm: number; unitSystem: 
  * Uses momentum scrolling (-webkit-overflow-scrolling) and hides the scrollbar
  * for a native Android app feel.
  */
-export function ListView({ fountains, targetLocation, isCustomLocation, t, unitSystem, radiusKm, onSelectFountain }: Props) {
+export function ListView({ fountains, targetLocation, isCustomLocation, t, unitSystem, radiusKm, onSelectFountain, ratings, ratingsStatus, ratingFilterActive }: Props) {
   if (!targetLocation) {
     return (
       <div className="h-full flex items-center justify-center bg-gray-50 p-8">
@@ -63,9 +67,11 @@ export function ListView({ fountains, targetLocation, isCustomLocation, t, unitS
     return (
       <div className="h-full flex flex-col items-center justify-center bg-gray-50 p-8 text-center">
         <Droplets className="w-16 h-16 text-gray-300 mb-4" />
-        <h2 className="text-xl font-bold text-gray-700 mb-2">{t.noFountainsListTitle}</h2>
+        <h2 className="text-xl font-bold text-gray-700 mb-2">{ratingFilterActive ? t.noFountainsRatingTitle : t.noFountainsListTitle}</h2>
         <p className="text-gray-500">
-          {t.noFountainsListDesc.replace('{radius}', formatDistance(radiusKm, unitSystem, t)).replace('{context}', context)}
+          {ratingFilterActive
+            ? t.noFountainsRating
+            : t.noFountainsListDesc.replace('{radius}', formatDistance(radiusKm, unitSystem, t)).replace('{context}', context)}
         </p>
       </div>
     );
@@ -123,6 +129,16 @@ export function ListView({ fountains, targetLocation, isCustomLocation, t, unitS
                 </div>
                 <div className="mt-2">
                   <PotabilityBadge fountain={f} t={t} />
+                </div>
+                <div className="mt-2 flex items-center gap-1 text-sm text-gray-600">
+                  {ratingsStatus === 'ready' && ratings[f.id]?.rating_avg != null ? (
+                    <>
+                      <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" aria-hidden="true" />
+                      <span>{t.ratingGeneral}: <strong>{Number(ratings[f.id].rating_avg).toFixed(2)}</strong> ({ratings[f.id].general_count})</span>
+                    </>
+                  ) : (
+                    <span>{ratingsStatus === 'loading' ? t.ratingLoading : ratingsStatus === 'error' ? t.ratingUnavailableShort : t.ratingUnrated}</span>
+                  )}
                 </div>
               </div>
 

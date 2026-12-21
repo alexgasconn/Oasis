@@ -12,6 +12,7 @@ interface Props {
   userLocation: { lat: number; lng: number } | null;
   t: any; // Translation object
   unitSystem: UnitSystem;
+  onRatingSaved: () => void;
 }
 
 type ScoreKey = 'rating' | 'temperatureRating' | 'tasteRating' | 'flowRating';
@@ -36,7 +37,7 @@ function getWalkingTime(distKm: number): string {
  * Touch-draggable bottom sheet showing fountain details.
  * Drag down ≥ 90px (or a quick flick) to dismiss.
  */
-export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem }: Props) {
+export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem, onRatingSaved }: Props) {
   const [dragY, setDragY] = useState(0);
   const startTouchY = useRef(0);
   const isDraggingRef = useRef(false);
@@ -94,6 +95,7 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
         lat: fountain.lat,
         lng: fountain.lng,
       });
+      onRatingSaved();
       if (currentFountainId.current !== fountain.id) return;
       setSubmitState('success');
       setScores(emptyScores);
@@ -267,7 +269,7 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
                   ].map(({ label, avg, count }) => avg !== null && (
                     <div key={label} className="flex items-center gap-1">
                       <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                      <span>{label}: <strong>{Number(avg).toFixed(1)}</strong> ({count})</span>
+                      <span>{label}: <strong>{Number(avg).toFixed(2)}</strong> ({count})</span>
                     </div>
                   ))}
                 </div>
