@@ -34,7 +34,10 @@ export type Rating = {
     id: string;
     fountain_id: string;
     name?: string;
-    rating: number;
+    rating: number | null;
+    temperature_rating: number | null;
+    taste_rating: number | null;
+    flow_rating: number | null;
     comment?: string;
     lat?: number;
     lng?: number;
@@ -47,43 +50,47 @@ export type Aggregate = {
     fountain_id: string;
     rating_count: number;
     rating_avg: number | null;
+    general_count: number;
+    temperature_avg: number | null;
+    temperature_count: number;
+    taste_avg: number | null;
+    taste_count: number;
+    flow_avg: number | null;
+    flow_count: number;
 };
 
 export type SubmitRatingParams = {
     fountainId: string;
     name?: string;
-    rating: number;
+    rating: number | null;
+    temperatureRating: number | null;
+    tasteRating: number | null;
+    flowRating: number | null;
     comment?: string;
     lat?: number;
     lng?: number;
-    /** Arbitrary metadata (OSM tags, potability inference, user-agent, etc.) */
-    metadata?: Record<string, unknown>;
-    userId?: string;
 };
 
 // ── Write ─────────────────────────────────────────────────────────────────────
 
 /**
  * Insert a new rating for a fountain.
- * Requires an authenticated session (Variant A) or a trusted Edge Function
- * with service_role (Variant B – change the fetch target accordingly).
+ * Anonymous submissions are permitted by the ratings migration.
  */
 export async function submitRating(params: SubmitRatingParams): Promise<Rating> {
     if (!supabase) throw new Error('Ratings are not available (Supabase is not configured).');
-    const { fountainId, name, rating, comment, lat, lng, metadata, userId } = params;
+    const { fountainId, name, rating, temperatureRating, tasteRating, flowRating, comment, lat, lng } = params;
 
-    const payload: Omit<Rating, 'id' | 'created_at'> = {
+    const payload = {
         fountain_id: fountainId,
         name: name ?? undefined,
         rating,
+        temperature_rating: temperatureRating,
+        taste_rating: tasteRating,
+        flow_rating: flowRating,
         comment: comment ?? undefined,
         lat: lat ?? undefined,
         lng: lng ?? undefined,
-        metadata: {
-            ...metadata,
-            user_agent: navigator.userAgent,
-        },
-        user_id: userId ?? undefined,
     };
 
     const { data, error } = await supabase
@@ -103,10 +110,10 @@ export async function submitRating(params: SubmitRatingParams): Promise<Rating> 
  * Returns null if no ratings exist yet.
  */
 export async function getAggregates(fountainId: string): Promise<Aggregate | null> {
-    if (!supabase) return null;
+    if (!supabase) throw new Error('Ratings are not available (Supabase is not configured).');
     const { data, error } = await supabase
         .from('fountain_rating_aggregates')
-        .select('fountain_id, rating_count, rating_avg')
+        .select('fountain_id, rating_count, rating_avg, general_count, temperature_avg, temperature_count, taste_avg, taste_count, flow_avg, flow_count')
         .eq('fountain_id', fountainId)
         .maybeSingle();
 

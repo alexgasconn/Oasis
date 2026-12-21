@@ -49,9 +49,26 @@ The app uses public OpenStreetMap data through multiple Overpass API mirrors. It
 - Local browser storage via `localStorage` and Cache Storage.
 - PWA manifest metadata and static icon assets under `public/`.
 
-### No proprietary backend
+### Ratings backend
 
-The current codebase does not implement an active application backend, user accounts, authentication, or a custom API server. Data acquisition happens directly from the browser to open data providers.
+Fountain data comes directly from open data providers. Optional community ratings use Supabase; the app has no user accounts or custom API server.
+
+### Configurar Supabase para las valoraciones
+
+1. Crea una cuenta en [Supabase](https://supabase.com/) y un proyecto nuevo. Guarda la contraseña de la base de datos en un lugar seguro; no hace falta incluirla en Oasis.
+2. Cuando el proyecto esté listo, abre **SQL Editor**, crea una consulta y ejecuta, por orden, el contenido completo de estos archivos: `supabase/migrations/0000_enable_pgcrypto.sql`, `supabase/migrations/0001_create_ratings.sql` y `supabase/migrations/0002_rating_criteria.sql`. Son migraciones consecutivas: ejecuta cada una una sola vez. Si el proyecto ya tenía las dos primeras aplicadas, ejecuta solo la tercera.
+3. En **Connect** o en **Project Settings → API**, copia la URL del proyecto y la clave **Publishable** (o la antigua clave **anon public**). Nunca uses la clave `secret` ni `service_role` en la app.
+4. Añade a tu archivo `.env` local, sin borrar otras variables que necesites:
+
+   ```dotenv
+   VITE_SUPABASE_URL=https://TU-PROYECTO.supabase.co
+   VITE_SUPABASE_ANON_KEY=TU_CLAVE_PUBLICA
+   ```
+
+5. Reinicia `npm run dev`. Abre una fuente desde el mapa o pulsando su nombre en la lista, valora al menos un criterio y envía. Comprueba en **Table Editor → ratings** que aparece la fila y vuelve a abrir la fuente para ver la media.
+6. Para una versión alojada o Capacitor, configura las mismas variables en el entorno de compilación y vuelve a ejecutar `npm run build`; en móvil ejecuta también `npx cap sync`. Las variables `VITE_` se incorporan al código público al compilar: no contienen secretos.
+
+Las puntuaciones de temperatura, sabor, caudal y valoración general son independientes y opcionales. Se muestran las medias y el número de votos de cada criterio. Las valoraciones requieren conexión; no se guardan para enviarlas más tarde. Los nombres y comentarios son públicos. Cualquier visitante puede enviar varias valoraciones: esta configuración anónima no impide el spam ni los votos repetidos y necesita protección adicional antes de confiar en ellos.
 
 ## Key Features
 
@@ -193,7 +210,7 @@ Additional platform commands such as `npx cap add android` or `npx cap add ios` 
 
 ## Environment Variables and API Keys
 
-The current active frontend flow does not require application secrets or authenticated API keys.
+Ratings require the public Supabase URL and publishable/anon key described above. No service-role key or other application secret belongs in the frontend.
 
 Notes:
 

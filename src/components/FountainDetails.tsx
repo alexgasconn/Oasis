@@ -4,7 +4,7 @@ import { Fountain } from '../types';
 import { getDistanceFromLatLonInKm } from '../utils/distance';
 import { formatDistance, UnitSystem } from '../translations';
 import { PotabilityBadge } from './PotabilityBadge';
-import { getAggregates, submitRating, type Aggregate } from '../services/supabase';
+import { getAggregates, isSupabaseConfigured, submitRating, type Aggregate } from '../services/supabase';
 
 interface Props {
   fountain: Fountain | null;
@@ -12,9 +12,11 @@ interface Props {
   userLocation: { lat: number; lng: number } | null;
   t: any; // Translation object
   unitSystem: UnitSystem;
-  /** Authenticated Supabase user id, or null for anonymous. */
-  userId?: string | null;
 }
+
+type ScoreKey = 'rating' | 'temperatureRating' | 'tasteRating' | 'flowRating';
+type Scores = Record<ScoreKey, number>;
+const emptyScores: Scores = { rating: 0, temperatureRating: 0, tasteRating: 0, flowRating: 0 };
 
 /** Average walking speed used for time estimates. */
 const WALKING_KMH = 4;
@@ -34,7 +36,7 @@ function getWalkingTime(distKm: number): string {
  * Touch-draggable bottom sheet showing fountain details.
  * Drag down ≥ 90px (or a quick flick) to dismiss.
  */
-export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem, userId = null }: Props) {
+export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem }: Props) {
   const [dragY, setDragY] = useState(0);
   const startTouchY = useRef(0);
   const isDraggingRef = useRef(false);
@@ -42,19 +44,25 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
   // ── Ratings state ────────────────────────────────────────────────────────────
   const [aggregate, setAggregate] = useState<Aggregate | null>(null);
   const [showRatingModal, setShowRatingModal] = useState(false);
-  const [hoverStar, setHoverStar] = useState(0);
-  const [selectedStar, setSelectedStar] = useState(0);
+  const [scores, setScores] = useState<Scores>(emptyScores);
   const [ratingName, setRatingName] = useState('');
   const [ratingComment, setRatingComment] = useState('');
   const [submitState, setSubmitState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [submitError, setSubmitError] = useState('');
+  const [aggregateError, setAggregateError] = useState(false);
+  const currentFountainId = useRef<string | null>(null);
+  currentFountainId.current = fountain?.id ?? null;
 
   const loadAggregates = useCallback(async (fountainId: string) => {
     try {
       const agg = await getAggregates(fountainId);
-      setAggregate(agg);
-    } catch {
-      // Non-critical: silently ignore aggregate fetch errors
+      if (currentFountainId.current === fountainId) {
+        setAggregate(agg);
+        setAggregateError(false);
+      }
+    } catch (error) {
+      console.error('Failed to load fountain ratings', error);
+      if (currentFountainId.current === fountainId) setAggregateError(true);
     }
   }, []);
 
@@ -62,38 +70,47 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
     if (!fountain) return;
     setAggregate(null);
     setShowRatingModal(false);
-    setSelectedStar(0);
+    setScores(emptyScores);
+    setRatingName('');
+    setRatingComment('');
+    setAggregateError(false);
     setSubmitState('idle');
     loadAggregates(fountain.id);
   }, [fountain?.id, loadAggregates]);
 
   const handleSubmitRating = async () => {
-    if (!fountain || selectedStar === 0) return;
+    if (!fountain || !Object.values(scores).some(Boolean)) return;
     setSubmitState('loading');
     setSubmitError('');
     try {
       await submitRating({
         fountainId: fountain.id,
         name: ratingName.trim() || undefined,
-        rating: selectedStar,
+        rating: scores.rating || null,
+        temperatureRating: scores.temperatureRating || null,
+        tasteRating: scores.tasteRating || null,
+        flowRating: scores.flowRating || null,
         comment: ratingComment.trim() || undefined,
         lat: fountain.lat,
         lng: fountain.lng,
-        metadata: { potable: fountain.potable, status: fountain.status, type: fountain.type },
-        userId: userId ?? undefined,
       });
+      if (currentFountainId.current !== fountain.id) return;
       setSubmitState('success');
-      setSelectedStar(0);
+      setScores(emptyScores);
       setRatingName('');
       setRatingComment('');
       await loadAggregates(fountain.id);
       setTimeout(() => {
-        setShowRatingModal(false);
-        setSubmitState('idle');
+        if (currentFountainId.current === fountain.id) {
+          setShowRatingModal(false);
+          setSubmitState('idle');
+        }
       }, 1500);
     } catch (err) {
+      if (currentFountainId.current !== fountain.id) return;
+      console.error('Failed to submit fountain rating', err);
       setSubmitState('error');
-      setSubmitError(err instanceof Error ? err.message : t.ratingError);
+      setSubmitError(t.ratingError);
     }
   };
 
@@ -235,31 +252,32 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
           </div>
 
           {/* ── Rating summary ────────────────────────────────────────────── */}
-          <div className="mt-5 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              {aggregate && aggregate.rating_count > 0 ? (
-                <>
-                  <div className="flex items-center gap-0.5">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star
-                        key={s}
-                        className={`w-4 h-4 ${s <= Math.round(aggregate.rating_avg ?? 0) ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-gray-700 font-semibold text-sm">
-                    {Number(aggregate.rating_avg).toFixed(1)}
-                  </span>
-                  <span className="text-gray-400 text-sm">
-                    ({t.ratingsCount.replace('{n}', String(aggregate.rating_count))})
-                  </span>
-                </>
-              ) : (
-                <span className="text-gray-400 text-sm">{t.noRatingsYet}</span>
-              )}
-            </div>
+          <div className="mt-5">
+            {aggregateError ? (
+              <p className="text-red-600 text-sm mb-3" role="status">{t.ratingUnavailable}</p>
+            ) : aggregate && aggregate.rating_count > 0 ? (
+              <div className="mb-3 text-sm text-gray-600">
+                <p className="mb-2">{t.ratingsCount.replace('{n}', String(aggregate.rating_count))}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { label: t.ratingGeneral, avg: aggregate.rating_avg, count: aggregate.general_count },
+                    { label: t.ratingTemperature, avg: aggregate.temperature_avg, count: aggregate.temperature_count },
+                    { label: t.ratingTaste, avg: aggregate.taste_avg, count: aggregate.taste_count },
+                    { label: t.ratingFlow, avg: aggregate.flow_avg, count: aggregate.flow_count },
+                  ].map(({ label, avg, count }) => avg !== null && (
+                    <div key={label} className="flex items-center gap-1">
+                      <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
+                      <span>{label}: <strong>{Number(avg).toFixed(1)}</strong> ({count})</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-gray-400 text-sm mb-3">{t.noRatingsYet}</p>
+            )}
             <button
               onClick={() => { setShowRatingModal(true); setSubmitState('idle'); }}
+              disabled={!isSupabaseConfigured}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-yellow-50 text-yellow-700 border border-yellow-200 rounded-xl text-sm font-medium hover:bg-yellow-100 active:scale-95 transition-all"
             >
               <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
@@ -275,7 +293,7 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
           className="absolute inset-0 bg-black/50 z-[1001] flex items-end justify-center animate-fade-in"
           onClick={(e) => { if (e.target === e.currentTarget) setShowRatingModal(false); }}
         >
-          <div className="w-full bg-white rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl animate-slide-up">
+          <div className="w-full max-h-[90dvh] overflow-y-auto bg-white rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl animate-slide-up">
             {/* Modal header */}
             <div className="flex justify-between items-center mb-5">
               <h3 className="text-xl font-bold text-gray-900">{t.rateThisFountain}</h3>
@@ -288,24 +306,31 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
               </button>
             </div>
 
-            {/* Star picker */}
-            <p className="text-sm font-medium text-gray-600 mb-2">{t.yourRating}</p>
-            <div className="flex gap-2 mb-5">
-              {[1, 2, 3, 4, 5].map((s) => (
-                <button
-                  key={s}
-                  onMouseEnter={() => setHoverStar(s)}
-                  onMouseLeave={() => setHoverStar(0)}
-                  onClick={() => setSelectedStar(s)}
-                  className="p-1 transition-transform active:scale-90"
-                  aria-label={`${s} star`}
-                >
-                  <Star
-                    className={`w-9 h-9 transition-colors ${s <= (hoverStar || selectedStar) ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`}
-                  />
-                </button>
-              ))}
-            </div>
+            <p className="text-sm text-gray-600 mb-4">{t.ratingInstructions}</p>
+            {([
+              ['rating', t.ratingGeneral],
+              ['temperatureRating', t.ratingTemperature],
+              ['tasteRating', t.ratingTaste],
+              ['flowRating', t.ratingFlow],
+            ] as [ScoreKey, string][]).map(([key, label]) => (
+              <fieldset key={key} className="mb-3">
+                <legend className="text-sm font-medium text-gray-600">{label}</legend>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <button
+                      type="button"
+                      key={s}
+                      onClick={() => setScores(previous => ({ ...previous, [key]: previous[key] === s ? 0 : s }))}
+                      className="p-1 transition-transform active:scale-90"
+                      aria-label={`${label}: ${t.ratingStars.replace('{n}', String(s))}`}
+                      aria-pressed={scores[key] === s}
+                    >
+                      <Star className={`w-8 h-8 ${s <= scores[key] ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`} />
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
 
             {/* Name field */}
             <input
@@ -326,6 +351,7 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
               rows={3}
               className="w-full mb-4 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm resize-none"
             />
+            <p className="text-xs text-gray-500 mb-3">{t.ratingPublic}</p>
 
             {/* Error message */}
             {submitState === 'error' && (
@@ -335,10 +361,10 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
             {/* Submit button */}
             <button
               onClick={handleSubmitRating}
-              disabled={selectedStar === 0 || submitState === 'loading' || submitState === 'success'}
+              disabled={!Object.values(scores).some(Boolean) || submitState === 'loading' || submitState === 'success'}
               className={`w-full py-4 rounded-2xl font-semibold text-lg transition-all ${submitState === 'success'
                   ? 'bg-green-500 text-white'
-                  : selectedStar === 0 || submitState === 'loading'
+                  : !Object.values(scores).some(Boolean) || submitState === 'loading'
                     ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
                     : 'bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.97] shadow-lg shadow-blue-600/25'
                 }`}

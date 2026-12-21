@@ -310,6 +310,7 @@ function AppContent() {
         ) : (
           <ListView
             fountains={fountains}
+            onSelectFountain={handleFountainSelect}
             targetLocation={targetLocation}
             isCustomLocation={!!customLocation}
             t={t}
@@ -374,15 +375,13 @@ function AppContent() {
       </div>
 
       {/* ── Fountain Details Bottom Sheet ───────────────────────────────── */}
-      {viewMode === 'map' && (
-        <FountainDetails
-          fountain={selectedFountain}
-          onClose={() => { haptic('light'); setSelectedFountain(null); }}
-          userLocation={targetLocation}
-          t={t}
-          unitSystem={unitSystem}
-        />
-      )}
+      <FountainDetails
+        fountain={selectedFountain}
+        onClose={() => { haptic('light'); setSelectedFountain(null); }}
+        userLocation={targetLocation}
+        t={t}
+        unitSystem={unitSystem}
+      />
 
       {/* ── Settings Bottom Sheet ───────────────────────────────────────── */}
       {isSettingsOpen && (

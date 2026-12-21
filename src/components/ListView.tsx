@@ -11,6 +11,7 @@ interface Props {
   t: any;
   unitSystem: UnitSystem;
   radiusKm: number;
+  onSelectFountain: (fountain: Fountain) => void;
 }
 
 const WALKING_KMH = 4;
@@ -43,7 +44,7 @@ function DistanceBadge({ distKm, unitSystem, t }: { distKm: number; unitSystem: 
  * Uses momentum scrolling (-webkit-overflow-scrolling) and hides the scrollbar
  * for a native Android app feel.
  */
-export function ListView({ fountains, targetLocation, isCustomLocation, t, unitSystem, radiusKm }: Props) {
+export function ListView({ fountains, targetLocation, isCustomLocation, t, unitSystem, radiusKm, onSelectFountain }: Props) {
   if (!targetLocation) {
     return (
       <div className="h-full flex items-center justify-center bg-gray-50 p-8">
@@ -110,9 +111,9 @@ export function ListView({ fountains, targetLocation, isCustomLocation, t, unitS
 
               {/* Details */}
               <div className="flex-1 min-w-0">
-                <p className="font-bold text-gray-900 text-base truncate">
+                <button type="button" onClick={() => onSelectFountain(f)} className="font-bold text-blue-700 text-base text-left underline">
                   {f.type === 'natural' ? t.naturalSpring : t.fountain}
-                </p>
+                </button>
                 <div className="flex flex-wrap items-center gap-2 mt-1.5">
                   <DistanceBadge distKm={f.distance} unitSystem={unitSystem} t={t} />
                   <span className="text-gray-400 flex items-center gap-1 text-xs">
