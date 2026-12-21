@@ -1,6 +1,6 @@
 ﻿import { Fountain } from '../types';
 import { getDistanceFromLatLonInKm } from '../utils/distance';
-import { Navigation, Droplets, MapPin, Clock, Star } from 'lucide-react';
+import { Navigation, Droplets, MapPin, Clock, Star, ChevronRight } from 'lucide-react';
 import { formatDistance, UnitSystem } from '../translations';
 import { PotabilityBadge } from './PotabilityBadge';
 import type { GeneralAggregate } from '../services/supabase';
@@ -87,7 +87,7 @@ export function ListView({ fountains, targetLocation, isCustomLocation, t, unitS
 
   return (
     <div
-      className="h-full overflow-y-scroll bg-gray-50 no-scrollbar"
+      className="h-full overflow-y-auto bg-[#f3f7fa] no-scrollbar"
       style={{
         paddingTop: 'calc(6rem + env(safe-area-inset-top))',
         paddingBottom: 'calc(7rem + env(safe-area-inset-bottom))',
@@ -97,29 +97,35 @@ export function ListView({ fountains, targetLocation, isCustomLocation, t, unitS
       <div className="max-w-lg mx-auto px-4 space-y-3">
 
         {/* List header */}
-        <div className="flex items-center gap-2 mb-4 px-1">
-          <MapPin className="w-5 h-5 text-blue-600 shrink-0" />
-          <h2 className="text-base font-bold text-gray-700">
-            {t.listTitle.replace('{context}', context)}
-          </h2>
+        <div className="flex items-end justify-between gap-3 mb-4 px-1">
+          <div>
+            <div className="oasis-eyebrow flex items-center gap-1"><MapPin className="w-3 h-3" /> OASIS</div>
+            <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900">
+              {t.listTitle.replace('{context}', context)}
+            </h2>
+          </div>
+          <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-bold text-slate-500">
+            {t.fountainsCount.replace('{n}', String(sortedFountains.length))}
+          </span>
         </div>
 
         {sortedFountains.map((f) => (
           <div
             key={f.id}
-            className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden active:scale-[0.98] transition-transform"
+            className="bg-white rounded-[24px] shadow-[0_6px_22px_rgba(27,65,88,0.06)] border border-slate-100 overflow-hidden"
           >
-            <div className="p-4 flex items-center gap-4">
+            <div className="p-3.5 flex items-center gap-2">
+              <button type="button" onClick={() => onSelectFountain(f)} className="flex flex-1 min-w-0 items-start gap-3 rounded-xl text-left active:opacity-70">
               {/* Type icon */}
-              <div className={`p-3 rounded-xl shrink-0 ${f.type === 'natural' ? 'bg-blue-100 text-blue-600' : 'bg-emerald-100 text-emerald-600'}`}>
-                <Droplets className="w-6 h-6" />
+              <div className={`p-3 rounded-2xl shrink-0 ${f.type === 'natural' ? 'bg-blue-50 text-blue-600' : 'bg-emerald-50 text-emerald-600'}`}>
+                <Droplets className="w-5 h-5" />
               </div>
 
               {/* Details */}
               <div className="flex-1 min-w-0">
-                <button type="button" onClick={() => onSelectFountain(f)} className="font-bold text-blue-700 text-base text-left underline">
+                <span className="block font-bold text-slate-900 text-base leading-tight">
                   {f.type === 'natural' ? t.naturalSpring : t.fountain}
-                </button>
+                </span>
                 <div className="flex flex-wrap items-center gap-2 mt-1.5">
                   <DistanceBadge distKm={f.distance} unitSystem={unitSystem} t={t} />
                   <span className="text-gray-400 flex items-center gap-1 text-xs">
@@ -140,12 +146,16 @@ export function ListView({ fountains, targetLocation, isCustomLocation, t, unitS
                     <span>{ratingsStatus === 'loading' ? t.ratingLoading : ratingsStatus === 'error' ? t.ratingUnavailableShort : t.ratingUnrated}</span>
                   )}
                 </div>
+                <span className="mt-2 inline-flex items-center gap-0.5 text-xs font-bold text-blue-600">
+                  {t.viewDetails}<ChevronRight className="w-3.5 h-3.5" />
+                </span>
               </div>
+              </button>
 
               {/* Navigate button â€“ large touch target */}
               <button
                 onClick={() => { navigator.vibrate?.(10); openNav(f.lat, f.lng); }}
-                className="p-3.5 bg-blue-600 text-white rounded-xl active:scale-90 transition-all shadow-md shadow-blue-600/20 shrink-0"
+                className="w-12 h-12 flex items-center justify-center bg-blue-600 text-white rounded-2xl active:scale-90 transition-all shadow-md shadow-blue-600/20 shrink-0"
                 aria-label={t.navigate}
               >
                 <Navigation className="w-5 h-5" />

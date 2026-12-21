@@ -79,6 +79,17 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
     loadAggregates(fountain.id);
   }, [fountain?.id, loadAggregates]);
 
+  useEffect(() => {
+    if (!fountain) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (showRatingModal) setShowRatingModal(false);
+      else onClose();
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [fountain, onClose, showRatingModal]);
+
   const handleSubmitRating = async () => {
     if (!fountain || !Object.values(scores).some(Boolean)) return;
     setSubmitState('loading');
@@ -147,7 +158,7 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
   const handleShare = async () => {
     const shareData = {
       title: fountain.type === 'natural' ? t.naturalSpring : t.fountain,
-      text: `${fountain.type === 'natural' ? t.naturalSpring : t.fountain} â€“ ${distanceText ? `${distanceText} ` : ''}`,
+      text: `${fountain.type === 'natural' ? t.naturalSpring : t.fountain} - ${distanceText ? `${distanceText} ` : ''}`,
       url: `https://www.google.com/maps/search/?api=1&query=${fountain.lat},${fountain.lng}`,
     };
     if (navigator.share) {
@@ -185,13 +196,17 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
     <>
       {/* Scrim */}
       <div
-        className="absolute inset-0 bg-black/30 z-[999] animate-fade-in"
+        className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px] z-[999] animate-fade-in"
         onClick={onClose}
       />
 
       {/* Bottom Sheet */}
       <div
-        className="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-[0_-8px_30px_rgba(0,0,0,0.15)] z-[1000] animate-slide-up"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="fountain-details-title"
+        aria-hidden={showRatingModal || undefined}
+        className="absolute bottom-0 left-0 right-0 mx-auto max-w-lg max-h-[90dvh] overflow-y-auto bg-white rounded-t-[30px] shadow-[0_-12px_40px_rgba(15,35,50,0.18)] z-[1000] animate-slide-up"
         style={sheetStyle}
       >
         {/* Drag handle â€“ touch-draggable area */}
@@ -201,27 +216,28 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
         >
-          <div className="w-12 h-1.5 bg-gray-300 rounded-full mb-4" />
+          <div className="w-10 h-1.5 bg-slate-200 rounded-full mb-4" />
         </div>
 
         <div className="px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           {/* Header */}
           <div className="flex justify-between items-start mb-5">
             <div className="flex-1 pr-4">
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+              <div className="oasis-eyebrow mb-1">OASIS</div>
+              <h2 id="fountain-details-title" className="text-2xl font-bold tracking-tight text-slate-900 mb-2">
                 {fountain.type === 'natural' ? t.naturalSpring : t.fountain}
               </h2>
               <div className="flex flex-wrap items-center gap-2">
                 <PotabilityBadge fountain={fountain} t={t} />
                 {distanceText && (
-                  <span className="text-gray-500 font-medium text-base">Â· {distanceText}</span>
+                  <span className="text-gray-500 font-medium text-base">· {distanceText}</span>
                 )}
               </div>
             </div>
             <button
               onClick={onClose}
-              className="p-2.5 bg-gray-100 rounded-full hover:bg-gray-200 active:scale-90 transition-all shrink-0"
-              aria-label="Close"
+              className="oasis-icon-button !w-11 !h-11 !shadow-none !bg-slate-100"
+              aria-label={t.close}
             >
               <X className="w-5 h-5 text-gray-500" />
             </button>
@@ -229,9 +245,9 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
 
           {/* Walking time estimate */}
           {distanceKm !== null && (
-            <div className="flex items-center gap-2 mb-5 px-4 py-3 bg-gray-50 rounded-2xl">
-              <Clock className="w-5 h-5 text-gray-400 shrink-0" />
-              <span className="text-gray-600 font-medium">{t.walkingTimeLabel} <strong className="text-gray-900">{getWalkingTime(distanceKm)}</strong></span>
+            <div className="flex items-center gap-3 mb-5 px-4 py-3 bg-blue-50/70 rounded-2xl">
+              <Clock className="w-5 h-5 text-blue-500 shrink-0" />
+              <span className="text-slate-600 font-medium text-sm">{t.walkingTimeLabel} <strong className="text-slate-900">{getWalkingTime(distanceKm)}</strong></span>
             </div>
           )}
 
@@ -239,15 +255,15 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
           <div className="flex gap-3">
             <button
               onClick={handleNavigate}
-              className="flex-1 bg-blue-600 text-white py-4 rounded-2xl font-semibold text-lg flex items-center justify-center gap-2.5 hover:bg-blue-700 active:scale-[0.97] transition-all shadow-lg shadow-blue-600/25"
+              className="flex-1 min-h-14 bg-blue-600 text-white px-3 py-3 rounded-2xl font-bold text-base flex items-center justify-center gap-2 hover:bg-blue-700 active:scale-[0.97] transition-all shadow-lg shadow-blue-600/20"
             >
               <Navigation className="w-6 h-6" />
               {t.navigate}
             </button>
             <button
               onClick={handleShare}
-              className="p-4 bg-gray-100 text-gray-600 rounded-2xl hover:bg-gray-200 active:scale-[0.97] transition-all"
-              aria-label="Share fountain"
+              className="w-14 h-14 flex items-center justify-center bg-slate-100 text-slate-600 rounded-2xl hover:bg-slate-200 active:scale-[0.97] transition-all"
+              aria-label={t.shareFountain}
             >
               <Share2 className="w-6 h-6" />
             </button>
@@ -280,7 +296,7 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
             <button
               onClick={() => { setShowRatingModal(true); setSubmitState('idle'); }}
               disabled={!isSupabaseConfigured}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-yellow-50 text-yellow-700 border border-yellow-200 rounded-xl text-sm font-medium hover:bg-yellow-100 active:scale-95 transition-all"
+              className="min-h-11 flex items-center justify-center gap-2 px-4 py-2 bg-amber-50 text-amber-800 border border-amber-100 rounded-xl text-sm font-bold hover:bg-amber-100 active:scale-95 disabled:opacity-50 transition-all"
             >
               <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
               {t.rateThisFountain}
@@ -292,16 +308,19 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
       {/* ── Rating modal ──────────────────────────────────────────────────── */}
       {showRatingModal && (
         <div
-          className="absolute inset-0 bg-black/50 z-[1001] flex items-end justify-center animate-fade-in"
+          className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1001] flex items-end justify-center animate-fade-in"
           onClick={(e) => { if (e.target === e.currentTarget) setShowRatingModal(false); }}
         >
-          <div className="w-full max-h-[90dvh] overflow-y-auto bg-white rounded-t-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl animate-slide-up">
+          <div role="dialog" aria-modal="true" aria-labelledby="rate-fountain-title" className="w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-white rounded-t-[30px] p-5 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl animate-slide-up">
             {/* Modal header */}
             <div className="flex justify-between items-center mb-5">
-              <h3 className="text-xl font-bold text-gray-900">{t.rateThisFountain}</h3>
+              <div>
+                <div className="oasis-eyebrow mb-1">OASIS</div>
+                <h3 id="rate-fountain-title" className="text-xl font-bold tracking-tight text-slate-900">{t.rateThisFountain}</h3>
+              </div>
               <button
                 onClick={() => setShowRatingModal(false)}
-                className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 active:scale-90 transition-all"
+                className="oasis-icon-button !w-11 !h-11 !shadow-none !bg-slate-100"
                 aria-label={t.close}
               >
                 <X className="w-5 h-5 text-gray-500" />
@@ -315,15 +334,15 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
               ['tasteRating', t.ratingTaste],
               ['flowRating', t.ratingFlow],
             ] as [ScoreKey, string][]).map(([key, label]) => (
-              <fieldset key={key} className="mb-3">
+              <fieldset key={key} className="mb-3 rounded-2xl bg-slate-50 px-3 py-2">
                 <legend className="text-sm font-medium text-gray-600">{label}</legend>
-                <div className="flex gap-2">
+                <div className="flex gap-1">
                   {[1, 2, 3, 4, 5].map((s) => (
                     <button
                       type="button"
                       key={s}
                       onClick={() => setScores(previous => ({ ...previous, [key]: previous[key] === s ? 0 : s }))}
-                      className="p-1 transition-transform active:scale-90"
+                      className="w-11 h-11 flex items-center justify-center transition-transform active:scale-90"
                       aria-label={`${label}: ${t.ratingStars.replace('{n}', String(s))}`}
                       aria-pressed={scores[key] === s}
                     >
@@ -340,8 +359,9 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
               value={ratingName}
               onChange={(e) => setRatingName(e.target.value)}
               placeholder={t.yourName}
+              aria-label={t.yourName}
               maxLength={80}
-              className="w-full mb-3 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+              className="w-full mb-3 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 text-base"
             />
 
             {/* Comment field */}
@@ -349,9 +369,10 @@ export function FountainDetails({ fountain, onClose, userLocation, t, unitSystem
               value={ratingComment}
               onChange={(e) => setRatingComment(e.target.value)}
               placeholder={t.comment}
+              aria-label={t.comment}
               maxLength={500}
               rows={3}
-              className="w-full mb-4 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm resize-none"
+              className="w-full mb-4 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-400 text-base resize-none"
             />
             <p className="text-xs text-gray-500 mb-3">{t.ratingPublic}</p>
 

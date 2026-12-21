@@ -5,7 +5,7 @@ import { FountainDetails } from './components/FountainDetails';
 import { ListView } from './components/ListView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CompassWidget } from './components/CompassWidget';
-import { Droplets, AlertTriangle, CheckCircle, Loader2, LocateFixed, Settings, X, WifiOff } from 'lucide-react';
+import { Droplets, AlertTriangle, CheckCircle, Loader2, LocateFixed, Settings, X, WifiOff, Map as MapIcon, List as ListIcon } from 'lucide-react';
 import { Fountain } from './types';
 import { getDistanceFromLatLonInKm } from './utils/distance';
 import { filterFountainsByRating } from './utils/ratings';
@@ -19,6 +19,7 @@ import { useDeviceOrientation } from './hooks/useDeviceOrientation';
 import { useWakeLock } from './hooks/useWakeLock';
 import { useHaptics } from './hooks/useHaptics';
 import { useNetworkStatus, useOfflinePackageStatus } from './hooks/useNetworkStatus';
+import { useServiceWorkerUpdate } from './hooks/useServiceWorkerUpdate';
 
 /**
  * HydrationIndicator Component
@@ -62,7 +63,7 @@ function HydrationIndicator({
   // State 1: Waiting for initial location
   if (!targetLocation) {
     return (
-      <div className={`absolute ${topClass} left-4 right-4 z-[1000] bg-white/90 backdrop-blur-md p-4 rounded-2xl shadow-lg text-center font-medium text-gray-600 border border-white/20 flex items-center justify-center gap-2`}>
+      <div className={`absolute ${topClass} left-4 right-4 z-[1000] oasis-status justify-center`}>
         <Loader2 className="w-5 h-5 animate-spin text-blue-500" />
         {t.locating}
       </div>
@@ -72,7 +73,7 @@ function HydrationIndicator({
   // State 2: Location found, fetching fountains data
   if (isLoading && !nearestFountain) {
     return (
-      <div className={`absolute ${topClass} left-4 right-4 z-[1000] bg-white/90 backdrop-blur-md p-4 rounded-2xl shadow-lg text-center font-medium text-gray-600 border border-white/20 flex items-center justify-center gap-2`}>
+      <div className={`absolute ${topClass} left-4 right-4 z-[1000] oasis-status justify-center`}>
         <Loader2 className="w-5 h-5 animate-spin text-blue-500" />
         {t.searching}
       </div>
@@ -82,36 +83,38 @@ function HydrationIndicator({
   // State 3: No fountains found within the selected radius
   if (!nearestFountain || minDistance === null) {
     return (
-      <div className={`absolute ${topClass} left-4 right-4 z-[1000] bg-red-500 text-white p-4 rounded-2xl shadow-lg text-center font-medium flex items-center justify-between gap-2`}>
-        <div className="flex items-center gap-2 flex-1 justify-center">
-          <AlertTriangle className="w-5 h-5" />
-          {ratingFilterActive ? t.noFountainsRating : t.noFountains.replace('{radius}', formatDistance(radiusKm, unitSystem, t))}
+      <div className={`absolute ${topClass} left-4 right-4 z-[1000] oasis-status`}>
+        <div className="oasis-status-icon bg-rose-50 text-rose-600"><AlertTriangle className="w-5 h-5" /></div>
+        <div className="min-w-0 flex-1">
+          <div className="oasis-eyebrow">OASIS</div>
+          <div className="text-sm font-bold text-slate-800">{ratingFilterActive ? t.noFountainsRating : t.noFountains.replace('{radius}', formatDistance(radiusKm, unitSystem, t))}</div>
         </div>
-        <button onClick={onDismiss} className="p-1 hover:bg-white/20 rounded-full transition-colors">
+        <button onClick={onDismiss} aria-label={t.close} className="oasis-icon-button !w-10 !h-10 !shadow-none !bg-slate-100">
           <X className="w-5 h-5" />
         </button>
       </div>
     );
   }
 
-  let statusConfig = { color: 'bg-blue-500', text: '', icon: <Droplets className="w-6 h-6" /> };
+  let statusConfig = { color: 'bg-blue-50 text-blue-600', text: '', icon: <Droplets className="w-5 h-5" /> };
   const formattedDist = formatDistance(minDistance, unitSystem, t);
 
   if (minDistance <= 0.15) {
-    statusConfig = { color: 'bg-blue-500', text: isCustom ? t.oasisPoint : t.oasisYou, icon: <Droplets className="w-6 h-6" /> };
+    statusConfig = { color: 'bg-blue-50 text-blue-600', text: isCustom ? t.oasisPoint : t.oasisYou, icon: <Droplets className="w-5 h-5" /> };
   } else if (minDistance <= 0.5) {
-    statusConfig = { color: 'bg-emerald-500', text: (isCustom ? t.safePoint : t.safeYou).replace('{dist}', formattedDist), icon: <CheckCircle className="w-6 h-6" /> };
+    statusConfig = { color: 'bg-emerald-50 text-emerald-600', text: (isCustom ? t.safePoint : t.safeYou).replace('{dist}', formattedDist), icon: <CheckCircle className="w-5 h-5" /> };
   } else {
-    statusConfig = { color: 'bg-amber-500', text: (isCustom ? t.cautionPoint : t.cautionYou).replace('{dist}', formattedDist), icon: <AlertTriangle className="w-6 h-6" /> };
+    statusConfig = { color: 'bg-amber-50 text-amber-600', text: (isCustom ? t.cautionPoint : t.cautionYou).replace('{dist}', formattedDist), icon: <AlertTriangle className="w-5 h-5" /> };
   }
 
   return (
-    <div className={`absolute ${topClass} left-4 right-4 z-[1000] ${statusConfig.color} text-white p-4 rounded-2xl shadow-lg flex items-center justify-between gap-3 transition-colors`}>
-      <div className="flex items-center gap-3">
-        {statusConfig.icon}
-        <span className="font-semibold text-lg">{statusConfig.text}</span>
+    <div className={`absolute ${topClass} left-4 right-4 z-[1000] oasis-status`}>
+      <div className={`oasis-status-icon ${statusConfig.color}`}>{statusConfig.icon}</div>
+      <div className="min-w-0 flex-1">
+        <div className="oasis-eyebrow">OASIS</div>
+        <div className="text-sm font-bold text-slate-800 leading-snug">{statusConfig.text}</div>
       </div>
-      <button onClick={onDismiss} className="p-1.5 hover:bg-white/20 rounded-full transition-colors active:scale-90">
+      <button onClick={onDismiss} aria-label={t.close} className="oasis-icon-button !w-10 !h-10 !shadow-none !bg-slate-100">
         <X className="w-5 h-5" />
       </button>
     </div>
@@ -159,6 +162,7 @@ function AppContent() {
     return filterFountainsByRating(nearbyFountains, ratings, minimumRating);
   }, [nearbyFountains, ratings, minimumRating, ratingFilterActive]);
   const offlinePackageStatus = useOfflinePackageStatus();
+  const updateAvailable = useServiceWorkerUpdate();
   const effectiveMapType = !isOnline && (mapType === 'satellite' || mapType === 'terrain') ? 'standard' : mapType;
 
   const t = translations[language];
@@ -187,6 +191,15 @@ function AppContent() {
     const timer = setTimeout(() => setIsIndicatorDismissed(false), 5 * 60 * 1000);
     return () => clearTimeout(timer);
   }, [isIndicatorDismissed]);
+
+  useEffect(() => {
+    if (!isSettingsOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsSettingsOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isSettingsOpen]);
 
   // Persist settings
   useEffect(() => {
@@ -277,14 +290,22 @@ function AppContent() {
         ratingFilterActive={ratingFilterActive && nearbyFountains.length > 0}
       />
 
-      {minimumRating > 0 && ratingsStatus !== 'ready' && (
-        <div role="status" className="absolute bottom-[calc(11rem+env(safe-area-inset-bottom))] left-4 right-4 z-[1000] rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900 shadow-md flex items-center justify-between gap-2">
-          <span>{ratingsStatus === 'loading' ? t.ratingFilterLoading : t.ratingFilterUnavailable}</span>
-          {ratingsStatus === 'error' && isOnline && (
-            <button type="button" onClick={refreshRatings} className="font-semibold underline">{t.retry}</button>
-          )}
-        </div>
-      )}
+      <div className="oasis-notices absolute bottom-[calc(11rem+env(safe-area-inset-bottom))] left-4 right-[4.75rem] sm:right-4 z-[998] flex flex-col gap-2 pointer-events-none">
+        {minimumRating > 0 && ratingsStatus !== 'ready' && (
+          <div role="status" className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900 shadow-md flex items-center justify-between gap-2 pointer-events-auto">
+            <span>{ratingsStatus === 'loading' ? t.ratingFilterLoading : t.ratingFilterUnavailable}</span>
+            {ratingsStatus === 'error' && isOnline && (
+              <button type="button" onClick={refreshRatings} className="min-h-11 px-2 font-semibold underline">{t.retry}</button>
+            )}
+          </div>
+        )}
+        {updateAvailable && (
+          <div role="status" className="rounded-xl bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-900 shadow-md flex items-center justify-between gap-2 pointer-events-auto">
+            <span>{t.updateAvailable}</span>
+            <button type="button" onClick={() => window.location.reload()} className="min-h-11 px-2 font-semibold underline shrink-0">{t.updateNow}</button>
+          </div>
+        )}
+      </div>
 
       {/* ── Clear Custom Pin ────────────────────────────────────────────── */}
       {customLocation && (
@@ -354,7 +375,7 @@ function AppContent() {
         {viewMode === 'map' && (
           <button
             onClick={handleLocateMe}
-            className={`p-3.5 rounded-full shadow-lg transition-all border active:scale-90 ${isFollowModeActive ? 'bg-blue-600 text-white border-blue-700' : 'bg-white text-blue-600 border-gray-100'}`}
+            className={`oasis-icon-button ${isFollowModeActive ? '!bg-blue-600 !text-white' : '!text-blue-600'}`}
             aria-label={t.backToLocation}
           >
             <LocateFixed className="w-6 h-6" />
@@ -362,7 +383,7 @@ function AppContent() {
         )}
         <button
           onClick={() => { haptic('selection'); setIsSettingsOpen(true); }}
-          className="bg-white/90 backdrop-blur-sm p-3.5 rounded-full shadow-md text-gray-500 border border-gray-100 active:scale-90 transition-all"
+          className="oasis-icon-button"
           aria-label={t.settings}
         >
           <Settings className="w-5 h-5" />
@@ -383,17 +404,21 @@ function AppContent() {
       )}
 
       {/* ── View Toggle Bar ─────────────────────────────────────────────── */}
-      <div className="absolute bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-[1000] bg-white p-1.5 rounded-full shadow-lg flex items-center border border-gray-100">
+      <div className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-4 right-4 mx-auto max-w-xs z-[1000] oasis-tabbar">
         <button
           onClick={() => { haptic('selection'); setViewMode('map'); }}
-          className={`px-6 py-2.5 rounded-full font-semibold transition-all ${viewMode === 'map' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20' : 'text-gray-500'}`}
+          aria-pressed={viewMode === 'map'}
+          className={`oasis-tab ${viewMode === 'map' ? 'oasis-tab-active' : ''}`}
         >
+          <MapIcon className="w-5 h-5" aria-hidden="true" />
           {t.map}
         </button>
         <button
           onClick={() => { haptic('selection'); setViewMode('list'); }}
-          className={`px-5 py-2.5 rounded-full font-semibold transition-all flex items-center gap-1.5 ${viewMode === 'list' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20' : 'text-gray-500'}`}
+          aria-pressed={viewMode === 'list'}
+          className={`oasis-tab ${viewMode === 'list' ? 'oasis-tab-active' : ''}`}
         >
+          <ListIcon className="w-5 h-5" aria-hidden="true" />
           {t.list}
           {fountains.length > 0 && (
             <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${viewMode === 'list' ? 'bg-white/25 text-white' : 'bg-blue-100 text-blue-700'}`}>
@@ -422,17 +447,21 @@ function AppContent() {
             onClick={() => setIsSettingsOpen(false)}
           />
           {/* Sheet – slides up from bottom, max 90dvh for long devices */}
-          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-2xl max-h-[90dvh] flex flex-col animate-slide-up">
+          <div role="dialog" aria-modal="true" aria-labelledby="settings-title" className="absolute bottom-0 left-0 right-0 mx-auto max-w-lg bg-white rounded-t-[30px] shadow-2xl max-h-[90dvh] flex flex-col animate-slide-up">
             {/* Drag handle */}
             <div className="flex justify-center pt-3 pb-0 shrink-0">
-              <div className="w-10 h-1 bg-gray-200 rounded-full" />
+              <div className="w-10 h-1.5 bg-slate-200 rounded-full" />
             </div>
             {/* Header */}
             <div className="px-6 pt-3 pb-4 flex items-center justify-between border-b border-gray-100 shrink-0">
-              <h2 className="text-xl font-bold text-gray-900">{t.settings}</h2>
+              <div>
+                <h2 id="settings-title" className="text-2xl font-bold tracking-tight text-slate-900">{t.settings}</h2>
+                <p className="mt-1 text-sm text-slate-500">{t.settingsSubtitle}</p>
+              </div>
               <button
                 onClick={() => setIsSettingsOpen(false)}
-                className="p-2.5 bg-gray-100 rounded-full active:scale-90 transition-all"
+                aria-label={t.close}
+                className="oasis-icon-button !w-11 !h-11 !shadow-none !bg-slate-100"
               >
                 <X className="w-5 h-5 text-gray-500" />
               </button>
@@ -449,7 +478,8 @@ function AppContent() {
                     <button
                       key={lang}
                       onClick={() => { haptic('selection'); setLanguage(lang); }}
-                      className={`flex-1 py-3 rounded-xl font-semibold text-sm transition-all active:scale-95 ${language === lang ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-600'}`}
+                      aria-pressed={language === lang}
+                      className={`flex-1 min-h-11 rounded-xl font-semibold text-sm transition-all active:scale-95 ${language === lang ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-100 text-slate-600'}`}
                     >
                       {lang === 'es' ? 'ES' : lang === 'ca' ? 'CA' : 'EN'}
                     </button>
@@ -465,7 +495,8 @@ function AppContent() {
                     <button
                       key={u}
                       onClick={() => { haptic('selection'); setUnitSystem(u); }}
-                      className={`flex-1 py-2.5 rounded-lg font-semibold text-sm transition-all active:scale-95 ${unitSystem === u ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}
+                      aria-pressed={unitSystem === u}
+                      className={`flex-1 min-h-11 rounded-lg font-semibold text-sm transition-all active:scale-95 ${unitSystem === u ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}
                     >
                       {u === 'metric' ? 'km / m' : 'mi / ft'}
                     </button>
@@ -473,33 +504,42 @@ function AppContent() {
                 </div>
               </div>
 
-              {/* Search radius – scrollable chips */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">{t.radius}</label>
-                <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                  {radiusOptions.map(({ value, label }) => (
-                    <button
-                      key={value}
-                      onClick={() => { haptic('selection'); setRadiusKm(value); }}
-                      className={`shrink-0 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all active:scale-95 ${radiusKm === value ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-600'}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+              <div className="rounded-2xl bg-blue-50/70 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="radius-slider" className="text-sm font-bold text-slate-700">{t.radius}</label>
+                  <span className="rounded-full bg-white px-3 py-1 text-sm font-bold text-blue-700">{formatDistance(radiusKm, unitSystem, t)}</span>
+                </div>
+                <input
+                  id="radius-slider"
+                  className="oasis-range"
+                  type="range"
+                  min={0}
+                  max={radiusOptions.length - 1}
+                  step={1}
+                  value={Math.max(0, radiusOptions.findIndex(option => option.value === radiusKm))}
+                  aria-valuetext={formatDistance(radiusKm, unitSystem, t)}
+                  onChange={event => {
+                    haptic('selection');
+                    setRadiusKm(radiusOptions[Number(event.target.value)].value);
+                  }}
+                />
+                <div className="flex justify-between text-xs font-medium text-slate-500">
+                  <span>{formatDistance(radiusOptions[0].value, unitSystem, t)}</span>
+                  <span>{formatDistance(radiusOptions[radiusOptions.length - 1].value, unitSystem, t)}</span>
                 </div>
               </div>
 
               {/* Minimum overall rating */}
               <div>
                 <label className="block text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">{t.ratingFilter}</label>
-                <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                <div className="grid grid-cols-3 gap-2">
                   {[0, 1, 2, 3, 4, 5].map(value => (
                     <button
                       key={value}
                       type="button"
                       onClick={() => { haptic('selection'); setMinimumRating(value); }}
                       aria-pressed={minimumRating === value}
-                      className={`shrink-0 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all active:scale-95 ${minimumRating === value ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-600'}`}
+                      className={`min-h-11 px-2 rounded-xl font-semibold text-sm transition-all active:scale-95 ${minimumRating === value ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-100 text-slate-600'}`}
                     >
                       {value === 0 ? t.ratingAll : t.ratingMinimum.replace('{n}', String(value))}
                     </button>
@@ -519,7 +559,8 @@ function AppContent() {
                       key={value}
                       onClick={() => { haptic('selection'); setMapType(value); }}
                       disabled={!isOnline && (value === 'satellite' || value === 'terrain')}
-                      className={`shrink-0 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${effectiveMapType === value ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-600'}`}
+                      aria-pressed={effectiveMapType === value}
+                      className={`shrink-0 min-h-11 px-4 rounded-xl font-semibold text-sm transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${effectiveMapType === value ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-100 text-slate-600'}`}
                     >
                       {label}
                     </button>
@@ -532,6 +573,9 @@ function AppContent() {
                 <span className="text-base font-medium text-gray-800">{t.keepScreenOn}</span>
                 <button
                   onClick={() => { haptic('medium'); setIsWakeLockActive(prev => !prev); }}
+                  role="switch"
+                  aria-label={t.keepScreenOn}
+                  aria-checked={isWakeLockActive}
                   className={`relative inline-flex h-7 w-14 items-center rounded-full transition-colors focus:outline-none ${isWakeLockActive ? 'bg-blue-600' : 'bg-gray-200'}`}
                 >
                   <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${isWakeLockActive ? 'translate-x-8' : 'translate-x-1'}`} />

@@ -110,6 +110,7 @@ Oasis bundles OpenStreetMap-derived vector tiles and fountain locations for Cata
 
 - Android/iOS: `npm run build` followed by `npx cap sync` copies the maps and fountains into the native app. They are available from installation, without a first online session.
 - Web/PWA: the generated service worker automatically precaches the app, all Catalunya vector tiles, and the fountain JSON on the first production visit over HTTPS (or localhost). The initial download must finish with internet access before the entire region is available offline. Installing the PWA is not required. Browser storage quotas or eviction can prevent or remove availability.
+- When a newer web version has finished installing, Oasis offers an update button. It reloads only when selected, so an open rating is not interrupted. The app checks for updates again when returning to the foreground or reconnecting.
 - Offline mode never queries Overpass. Nearby fountains, pin selection, the list, and straight-line compass guidance use local data; GPS still requires location permission.
 - Satellite and terrain styles require a connection and fall back to standard when offline. Online fountain updates, ratings, and external navigation remain network-dependent.
 - The extract contains detail up to zoom 12, enlarged at higher zoom levels; the current local style has no street/place labels. Coverage is limited to Catalunya, not all of Spain.

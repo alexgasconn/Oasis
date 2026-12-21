@@ -80,7 +80,7 @@ export function CompassWidget({
       <button
         onClick={requestPermission}
         style={{ width: 52, height: 52 }}
-        className="bg-white rounded-full shadow-lg text-blue-600 border border-gray-100 flex items-center justify-center active:scale-90 transition-all"
+        className="oasis-icon-button !text-blue-600"
         aria-label="Activar brújula"
       >
         <Compass className="w-6 h-6" />
@@ -94,7 +94,7 @@ export function CompassWidget({
       <button
         onClick={onActivate}
         style={{ width: 52, height: 52 }}
-        className="bg-white rounded-full shadow-lg border border-gray-100 flex items-center justify-center opacity-60 active:scale-90 transition-all"
+        className="oasis-icon-button opacity-60"
       >
         <Compass className="w-6 h-6 text-gray-400 animate-pulse" />
       </button>

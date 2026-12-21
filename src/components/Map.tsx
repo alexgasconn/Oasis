@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MapContainer, TileLayer, Marker, Circle, Polyline, useMap, useMapEvents, AttributionControl } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import 'leaflet-rotate';
 import { Fountain } from '../types';
+import { Plus, Minus } from 'lucide-react';
 
 // CARTO Basemaps API key. Prefer using an env var `VITE_CARTO_API_KEY`.
 const CARTO_API_KEY = (import.meta as any)?.env?.VITE_CARTO_API_KEY || 'cb1_2hl3_1_c4dfd0f0c288bbb5cd981bed';
@@ -86,37 +87,44 @@ const getIconForFountain = (fountain: Fountain) => {
 function ZoomControls() {
   const map = useMap();
   const container = map.getContainer();
+  const controlRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const control = controlRef.current;
+    if (!control) return;
+    L.DomEvent.disableClickPropagation(control);
+    return () => {
+      L.DomEvent.off(control, 'mousedown touchstart dblclick contextmenu', L.DomEvent.stopPropagation);
+    };
+  }, []);
 
   return createPortal(
     <div
+      ref={controlRef}
+      className="oasis-map-zoom"
       style={{
         position: 'absolute',
         bottom: 'calc(14rem + env(safe-area-inset-bottom))',
         right: '1rem',
         zIndex: 1000,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
         pointerEvents: 'all',
       }}
     >
       <button
         onTouchStart={(e) => e.stopPropagation()}
         onClick={(e) => { e.stopPropagation(); map.zoomIn(); navigator.vibrate?.(10); }}
-        style={{ width: 48, height: 48 }}
-        className="bg-white rounded-2xl shadow-lg flex items-center justify-center text-gray-800 text-2xl font-light border border-gray-100 active:scale-90 active:bg-gray-50 transition-transform"
+        className="oasis-map-zoom-button"
         aria-label="Zoom in"
       >
-        +
+        <Plus className="w-5 h-5" aria-hidden="true" />
       </button>
       <button
         onTouchStart={(e) => e.stopPropagation()}
         onClick={(e) => { e.stopPropagation(); map.zoomOut(); navigator.vibrate?.(10); }}
-        style={{ width: 48, height: 48 }}
-        className="bg-white rounded-2xl shadow-lg flex items-center justify-center text-gray-800 text-2xl font-light border border-gray-100 active:scale-90 active:bg-gray-50 transition-transform"
+        className="oasis-map-zoom-button"
         aria-label="Zoom out"
       >
-        −
+        <Minus className="w-5 h-5" aria-hidden="true" />
       </button>
     </div>,
     container
