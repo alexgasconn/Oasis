@@ -68,13 +68,15 @@ Fountain data comes directly from open data providers. Optional community rating
 5. Reinicia `npm run dev`. Abre una fuente desde el mapa o pulsando su nombre en la lista, valora al menos un criterio y envía. Comprueba en **Table Editor → ratings** que aparece la fila y vuelve a abrir la fuente para ver la media.
 6. Para una versión alojada o Capacitor, configura las mismas variables en el entorno de compilación y vuelve a ejecutar `npm run build`; en móvil ejecuta también `npx cap sync`. Las variables `VITE_` se incorporan al código público al compilar: no contienen secretos.
 
-Las puntuaciones de temperatura, sabor, caudal y valoración general son independientes y opcionales. Se muestran las medias y el número de votos de cada criterio. La lista muestra la media de la valoración general explícita; en Ajustes se puede filtrar el mapa y la lista por una nota general mínima. El filtro excluye fuentes sin nota general y no se aplica mientras se cargan las valoraciones o si no están disponibles; la app avisa en ambos casos. Las valoraciones requieren conexión; no se guardan para enviarlas más tarde. Los nombres y comentarios son públicos. Cualquier visitante puede enviar varias valoraciones: esta configuración anónima no impide el spam ni los votos repetidos y necesita protección adicional antes de confiar en ellos.
+Las puntuaciones de temperatura, sabor, caudal y valoración general son independientes y opcionales. Tanto en los detalles como en cada tarjeta de la lista se muestran las medias y el número de votos de cada criterio, además del total de valoraciones. Los criterios sin votos se indican explícitamente, incluso si hay notas en otros criterios. En Ajustes se puede filtrar el mapa y la lista por una nota general mínima. El filtro excluye fuentes sin nota general y no se aplica mientras se cargan las valoraciones o si no están disponibles; la app avisa en ambos casos. Las valoraciones requieren conexión; no se guardan para enviarlas más tarde. Los nombres y comentarios son públicos. Cualquier visitante puede enviar varias valoraciones: esta configuración anónima no impide el spam ni los votos repetidos y necesita protección adicional antes de confiar en ellos.
 
 ## Key Features
 
 ### Nearby fountain discovery
 
 Oasis fetches fountains around the current or selected coordinate and filters them to the user-configured radius. The app always computes the nearest fountain and uses it to drive the proximity indicator, compass target, list ordering, and map polyline.
+
+The map and fountain search start in Barcelona while waiting for GPS, and remain there if location is unavailable or permission is denied. Barcelona is a browsing default, not a simulated user position: the blue location marker only appears after a real GPS fix.
 
 ### Map-first field workflow
 
@@ -102,20 +104,23 @@ When device orientation is available, the compass widget computes the bearing fr
 
 ### List mode
 
-List mode transforms the same fountain dataset into a ranked, scrollable set of cards with distance, estimated walking time, potability badge, and one-tap navigation.
+List mode transforms the same fountain dataset into a ranked, scrollable set of cards with distance, estimated walking time, potability badge, one-tap navigation, and per-criterion rating averages and vote counts. The fixed list header includes an X to return to the map, including when the list is empty or location is pending.
 
 ### Offline behavior
 
-Oasis bundles OpenStreetMap-derived vector tiles and fountain locations for Catalunya. Standard, light, and dark styles share the same local tiles. No offline download button is required.
+Oasis bundles OpenStreetMap-derived vector tiles and fountain locations for Catalunya. The 7,682 fountain locations, including 2,418 in Barcelona and its immediate surroundings, are compiled directly into the app and available immediately, without a separate data request or a previous fountain search. Standard, light, and dark offline styles share the same local tiles.
 
 - Android/iOS: `npm run build` followed by `npx cap sync` copies the maps and fountains into the native app. They are available from installation, without a first online session.
-- Web/PWA: the generated service worker automatically precaches the app, all Catalunya vector tiles, and the fountain JSON on the first production visit over HTTPS (or localhost). The initial download must finish with internet access before the entire region is available offline. Installing the PWA is not required. Browser storage quotas or eviction can prevent or remove availability.
+- Web/PWA: the generated service worker precaches the app (including all fountain locations) and only the 26 vector tiles covering Barcelona and its immediate surroundings at zooms 0–12, on the first production visit over HTTPS (or localhost). It no longer blocks installation on 2,429 Catalunya tile downloads. The initial download must finish online before offline use; installing the PWA is not required. Browser storage quotas or eviction can remove offline availability. Other Catalunya vector tiles remain served by the app and are cached when requested, but are not automatically downloaded.
+- Chrome/Android installation uses one generated manifest with valid PNG icons at 192×192 and 512×512. The legacy duplicate manifest has been removed, and corrupted PNG files (including the Apple touch icon) have been regenerated from `public/icon.svg` using `node generate-icons.js`.
 - When a newer web version has finished installing, Oasis offers an update button. It reloads only when selected, so an open rating is not interrupted. The app checks for updates again when returning to the foreground or reconnecting.
 - Offline mode never queries Overpass. Nearby fountains, pin selection, the list, and straight-line compass guidance use local data; GPS still requires location permission.
 - Satellite and terrain styles require a connection and fall back to standard when offline. Online fountain updates, ratings, and external navigation remain network-dependent.
-- The extract contains detail up to zoom 12, enlarged at higher zoom levels; the current local style has no street/place labels. Coverage is limited to Catalunya, not all of Spain.
+- The extract contains detail up to zoom 12, enlarged at higher zoom levels; the current local style has no street/place labels. Native basemap coverage is Catalunya; guaranteed precached web basemap coverage is Barcelona and its immediate surroundings, not all of Spain.
 
-The app does not bulk-download tiles from the public OpenStreetMap tile servers. Map data is extracted from the local OSM dataset instead. To verify offline behavior, use `npm run build` and `npm run preview`, wait for the service worker to activate, disconnect, reload, and explore a Catalunya area not previously visited. The development server does not install this production service worker.
+The app does not bulk-download tiles from the public OpenStreetMap tile servers. Map data is extracted from the local OSM dataset instead. To verify offline behavior, use `npm run build` and `npm run preview`, wait for the service worker to activate, disconnect, reload, and explore Barcelona without a previous fountain search. The development server does not install this production service worker.
+
+The static fountain snapshot is in `src/data/fountains-catalunya.json` and is OpenStreetMap data © OpenStreetMap contributors, available under the [ODbL](https://www.openstreetmap.org/copyright). To regenerate it from a newer local Catalunya OSM extract, run `node scripts/extract-fountains.cjs <input.osm.pbf> src/data/fountains-catalunya.json`. It is a snapshot, not a guarantee of current fountain operation or water quality.
 
 ## Architecture Summary
 
@@ -125,12 +130,12 @@ Oasis is a client-side React + TypeScript application. Its architecture is inten
 - `src/hooks/` contains browser capability integrations such as geolocation, device orientation, wake lock, network status, and fountain retrieval.
 - `src/services/overpass.ts` encapsulates external data acquisition and short-lived in-memory caching.
 - `src/components/` renders the map, list, compass, bottom sheet, badges, and error handling surfaces.
-- `vite.config.ts` configures the generated production service worker and full Catalunya precaching.
+- `vite.config.ts` configures the single production manifest, generated service worker, and Barcelona basemap precaching.
 
 The app follows a frontend-centric data flow:
 
-1. Device location is acquired.
-2. Fountain candidates are fetched from Overpass.
+1. Barcelona is used until a real device location is acquired.
+2. Bundled fountain candidates are available immediately; online Overpass results update them.
 3. Features are normalized into the internal `Fountain` model.
 4. Distances and nearest-target derivatives are computed client-side.
 5. The result is rendered in map and list views.
@@ -199,6 +204,12 @@ npm run lint
 npm run build
 ```
 
+After building, verify the bundled fountain coverage, install icons, and service-worker download budget:
+
+```bash
+node --import tsx --test src/services/localFountains.test.ts scripts/pwa.test.ts src/utils/ratings.test.ts src/components/ListView.test.ts
+```
+
 ### Capacitor mobile packaging
 
 If you intend to package the app as a native shell:
@@ -262,8 +273,8 @@ Oasis is not a dashboard product. It prioritizes field usability over dense anal
 ## Limitations
 
 - Fountain completeness depends entirely on OpenStreetMap coverage and tagging quality.
-- The offline basemap preload is limited to the OpenStreetMap standard layer for Catalonia.
-- Very high zoom street-level tiles outside the preloaded range still depend on prior caching or connectivity.
+- The web offline vector basemap preload is limited to Barcelona and its immediate surroundings. Native builds include the full Catalunya extract.
+- Very high zoom levels enlarge the local zoom-12 tiles rather than adding street-level detail.
 - No clustering is implemented yet for extremely dense urban areas.
 - No user reporting or source validation workflow exists for confirming whether a fountain is currently functional.
 

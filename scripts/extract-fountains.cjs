@@ -1,5 +1,5 @@
 // Extracts drinking-water fountain nodes from a local .osm.pbf file into a static
-// JSON dataset bundled with the app (public/data/fountains-catalunya.json), so the
+// JSON dataset bundled with the app (src/data/fountains-catalunya.json), so the
 // app has a fully offline / Overpass-independent fallback for Catalunya.
 //
 // Usage: node scripts/extract-fountains.cjs <input.osm.pbf> <output.json>

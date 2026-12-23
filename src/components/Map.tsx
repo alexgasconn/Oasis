@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import 'leaflet-rotate';
 import { Fountain } from '../types';
+import { DEFAULT_LOCATION } from '../utils/location';
 import { Plus, Minus } from 'lucide-react';
 
 // CARTO Basemaps API key. Prefer using an env var `VITE_CARTO_API_KEY`.
@@ -251,16 +252,14 @@ export function MapView({
   heading,
   isOnline
 }: MapProps) {
-  // Default to Madrid if no location is available yet
-  const defaultCenter = { lat: 40.4168, lng: -3.7038 };
-  const rawCenter = customLocation || userLocation || defaultCenter;
+  const rawCenter = customLocation || userLocation || DEFAULT_LOCATION;
 
   // Ensure we never pass NaN to Leaflet
   const isValidLatLng = (lat: any, lng: any) =>
     typeof lat === 'number' && !isNaN(lat) && isFinite(lat) &&
     typeof lng === 'number' && !isNaN(lng) && isFinite(lng);
 
-  const center = isValidLatLng(rawCenter.lat, rawCenter.lng) ? rawCenter : defaultCenter;
+  const center = isValidLatLng(rawCenter.lat, rawCenter.lng) ? rawCenter : DEFAULT_LOCATION;
 
   const effectiveMapType = !isOnline && mapType !== 'standard' ? 'standard' : mapType;
 

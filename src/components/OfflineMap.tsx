@@ -4,6 +4,7 @@ import mapLibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import type { Map as MLMap, Marker } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Fountain } from '../types';
+import { DEFAULT_LOCATION } from '../utils/location';
 
 maplibregl.setWorkerUrl(mapLibreWorkerUrl);
 
@@ -117,7 +118,7 @@ export function OfflineMapView({ userLocation, customLocation, fountains, onFoun
     // Initialize map once
     useEffect(() => {
         if (!containerRef.current || mapRef.current) return;
-        const center = customLocation || userLocation || { lat: 41.5912, lng: 1.5209 }; // Catalunya centroid fallback
+        const center = customLocation || userLocation || DEFAULT_LOCATION;
         const map = new maplibregl.Map({
             container: containerRef.current,
             style: createOfflineStyle(mapType),

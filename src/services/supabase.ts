@@ -61,6 +61,8 @@ export type Aggregate = {
 
 export type GeneralAggregate = Pick<Aggregate, 'fountain_id' | 'rating_avg' | 'general_count'>;
 
+const AGGREGATE_COLUMNS = 'fountain_id, rating_count, rating_avg, general_count, temperature_avg, temperature_count, taste_avg, taste_count, flow_avg, flow_count';
+
 export type SubmitRatingParams = {
     fountainId: string;
     name?: string;
@@ -115,7 +117,7 @@ export async function getAggregates(fountainId: string): Promise<Aggregate | nul
     if (!supabase) throw new Error('Ratings are not available (Supabase is not configured).');
     const { data, error } = await supabase
         .from('fountain_rating_aggregates')
-        .select('fountain_id, rating_count, rating_avg, general_count, temperature_avg, temperature_count, taste_avg, taste_count, flow_avg, flow_count')
+        .select(AGGREGATE_COLUMNS)
         .eq('fountain_id', fountainId)
         .maybeSingle();
 
@@ -123,7 +125,7 @@ export async function getAggregates(fountainId: string): Promise<Aggregate | nul
     return data as Aggregate | null;
 }
 
-export async function getGeneralAggregates(fountainIds: string[]): Promise<GeneralAggregate[]> {
+export async function getAggregatesForFountains(fountainIds: string[]): Promise<Aggregate[]> {
     if (!supabase) throw new Error('Ratings are not available (Supabase is not configured).');
     const client = supabase;
     const batches: string[][] = [];
@@ -131,16 +133,16 @@ export async function getGeneralAggregates(fountainIds: string[]): Promise<Gener
         batches.push(fountainIds.slice(i, i + 100));
     }
 
-    const results: GeneralAggregate[] = [];
+    const results: Aggregate[] = [];
     for (let i = 0; i < batches.length; i += 4) {
         const responses = await Promise.all(batches.slice(i, i + 4).map(batch =>
             client.from('fountain_rating_aggregates')
-                .select('fountain_id, rating_avg, general_count')
+                .select(AGGREGATE_COLUMNS)
                 .in('fountain_id', batch)
         ));
         for (const { data, error } of responses) {
             if (error) throw new Error(error.message);
-            results.push(...(data as GeneralAggregate[]));
+            results.push(...(data as Aggregate[]));
         }
     }
     return results;

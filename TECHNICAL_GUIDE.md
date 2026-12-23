@@ -40,7 +40,7 @@ There are currently no GPX, CSV, or batch-import pipelines in the checked-in cod
 - Multi-language support in Spanish, Catalan, and English.
 - Metric and imperial units.
 - Radius-based filtering from 100 m to 20 km.
-- Automatic precaching of local Catalunya vector tiles and fountain locations.
+- Automatic precaching of Barcelona vector tiles and app-bundled Catalunya fountain locations.
 
 ## 2. Architecture and System Design
 
@@ -99,7 +99,7 @@ The architecture can be described in five layers:
   - Starts a `watchPosition` subscription.
   - Maintains current user location.
   - Emits `mapCenterCommand` updates when follow mode is enabled.
-  - Falls back to Madrid if geolocation is unavailable or fails before any fix.
+  - Keeps the user position unset until a real fix; the app searches and centers on Barcelona while GPS is pending or unavailable.
 
 - `src/hooks/useFountains.ts`
   - Coordinates fountain retrieval based on target location.
@@ -147,6 +147,8 @@ The architecture can be described in five layers:
   - Sorts fountains by distance.
   - Generates human-friendly walking-time estimates.
   - Launches external navigation.
+  - Keeps an X in the non-scrolling header to return to the map in every list state.
+  - Displays total rating submissions and independent overall, temperature, taste, and flow averages with per-criterion vote counts. The existing batched ratings query loads all aggregate columns, without per-card requests.
 
 - `src/components/FountainDetails.tsx`
   - Presents fountain details in a touch-driven bottom sheet.
@@ -714,25 +716,25 @@ No API keys are required for Overpass access in the current implementation.
 
 ### 10.2 Offline architecture notes
 
-The generated production service worker precaches the app shell, the bundled MapLibre worker, every local Catalunya vector tile, and the regional fountain JSON. It activates automatically after installation and controls open tabs. It also caches visited online OSM/CARTO tiles and Overpass GET responses for reuse; these runtime caches are not the regional offline package.
+The generated production service worker precaches the app shell, the bundled MapLibre worker, and the 26 local vector tiles covering Barcelona and its immediate surroundings at zooms 0–12. Catalunya fountain locations are imported from `src/data/fountains-catalunya.json` into the app code, not fetched at runtime. Installation no longer waits for all 2,429 Catalunya tiles. The build generates the only manifest (`manifest.webmanifest`), with 192×192 and 512×512 PNG icons for Android compatibility. Previously corrupted PNGs were regenerated from the SVG using `node generate-icons.js`; `scripts/pwa.test.ts` checks actual PNG decoding and dimensions, a single manifest, and an installation budget below 50 files / 6 MiB. The worker activates automatically after installation and controls open tabs. It also caches requested local vector tiles, visited online OSM/CARTO tiles, and Overpass GET responses; these runtime caches are not guaranteed regional offline coverage.
 
 Map data is generated locally from OSM extracts, not bulk-downloaded from public OSM tile servers. Native Capacitor builds include the files from `dist` after `npx cap sync` and do not require a service worker or a first online session. Web/PWA users need an initial connection until installation completes. Browser storage quotas and eviction can limit availability.
 
 Standard, light, and dark local styles share one tile dataset. Satellite and terrain require a connection. The source contains detail up to zoom 12; higher zoom enlarges those tiles and does not fetch extra detail. Street/place labels are not included in the current local style. The offline map is constrained to the Catalunya extract bounds.
 
-Fountains are loaded from the bundled JSON and filtered by distance. Offline mode skips Overpass; straight-line guidance, pin selection, and the list remain available. Online updates, ratings, and external navigation require connectivity. Settings displays the offline package installation status.
+Fountains are available synchronously from the app bundle and filtered by distance, starting at Barcelona before GPS resolves. The snapshot contains 7,682 Catalunya points, including 2,418 in the Barcelona-area bounds. A default center is never shown as a real user marker. Offline mode skips Overpass; straight-line guidance, pin selection, and the list remain available. Web offline basemap coverage is guaranteed only inside the Barcelona-area bounds; native builds retain all Catalunya tiles. Online updates, ratings, and external navigation require connectivity. Settings displays the Barcelona offline package installation status.
 
 ### 10.3 Known issues and edge cases
 
-- If geolocation fails before any fix, the app falls back to Madrid. This is a safe functional fallback but not ideal for a Catalonia-focused user base.
+- Without a GPS fix, distances refer to the default Barcelona browsing point, not the user's actual position.
 - The `FountainStatus` type definition and the normalized fetch status values are not perfectly aligned in the current codebase. The UI does not currently exploit those extended states, so the mismatch is not user-visible, but it is technical debt worth normalizing.
 - OSM feature tagging can be incomplete, especially for potability and operational status.
 - Settings shows preparing/available/unavailable status, but not a byte-level download progress bar or storage management controls.
-- No automated tests currently validate the service worker or Overpass transformation logic.
+- Production tests validate the install manifest, icons, and precache budget, but not the full service-worker lifecycle or Overpass transformation logic.
 
 ### 10.4 Recommended future improvements
 
-1. Replace the Madrid fallback with a Catalonia-aware or last-known-location fallback.
+1. Consider an explicitly labeled last-known-location browsing default.
 2. Add explicit offline region management with progress, storage estimation, and cache reset controls.
 3. Introduce marker clustering for dense urban areas; the offline map already uses vector tiles and a GPU-rendered fountain layer.
 4. Normalize the status type model so fetch-layer outputs and shared types match exactly.

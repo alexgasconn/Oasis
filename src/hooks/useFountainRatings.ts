@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getGeneralAggregates, type GeneralAggregate } from '../services/supabase';
+import { getAggregatesForFountains, type Aggregate } from '../services/supabase';
 import type { Fountain } from '../types';
 
 type RatingsState = {
   key: string;
   status: 'loading' | 'ready' | 'error';
-  ratings: Record<string, GeneralAggregate>;
+  ratings: Record<string, Aggregate>;
 };
 
 export function useFountainRatings(fountains: Fountain[], isOnline: boolean) {
@@ -26,9 +26,9 @@ export function useFountainRatings(fountains: Fountain[], isOnline: boolean) {
       return () => { active = false; };
     }
     setState({ key, status: 'loading', ratings: {} });
-    getGeneralAggregates(ids).then(aggregates => {
+    getAggregatesForFountains(ids).then(aggregates => {
       if (!active) return;
-      const ratings: Record<string, GeneralAggregate> = {};
+      const ratings: Record<string, Aggregate> = {};
       for (const aggregate of aggregates) ratings[aggregate.fountain_id] = aggregate;
       setState({ key, status: 'ready', ratings });
     }).catch(error => {

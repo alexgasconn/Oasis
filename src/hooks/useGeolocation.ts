@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 export interface Location {
   lat: number;
@@ -7,16 +7,12 @@ export interface Location {
 
 export function useGeolocation(isFollowModeActive: boolean) {
   const [userLocation, setUserLocation] = useState<Location | null>(null);
-  const [hasInitialLocation, setHasInitialLocation] = useState(false);
+  const hasInitialLocation = useRef(false);
   const [mapCenterCommand, setMapCenterCommand] = useState<(Location & { ts: number }) | null>(null);
 
   useEffect(() => {
     if (!navigator.geolocation) {
       console.error("Geolocation is not supported by this browser.");
-      const fallback = { lat: 40.4168, lng: -3.7038 }; // Madrid
-      setUserLocation(fallback);
-      setMapCenterCommand({ ...fallback, ts: Date.now() });
-      setHasInitialLocation(true);
       return;
     }
 
@@ -28,25 +24,13 @@ export function useGeolocation(isFollowModeActive: boolean) {
         };
         setUserLocation(newLoc);
         
-        setHasInitialLocation(prev => {
-          if (!prev || isFollowModeActive) {
-            setMapCenterCommand({ ...newLoc, ts: Date.now() });
-            return true;
-          }
-          return prev;
-        });
+        if (!hasInitialLocation.current || isFollowModeActive) {
+          setMapCenterCommand({ ...newLoc, ts: Date.now() });
+        }
+        hasInitialLocation.current = true;
       },
       (error) => {
         console.error("Error getting location:", error);
-        setUserLocation(prev => {
-          if (!prev) {
-            const fallback = { lat: 40.4168, lng: -3.7038 };
-            setMapCenterCommand({ ...fallback, ts: Date.now() });
-            return fallback;
-          }
-          return prev;
-        });
-        setHasInitialLocation(true);
       },
       { 
         enableHighAccuracy: true,
@@ -58,5 +42,5 @@ export function useGeolocation(isFollowModeActive: boolean) {
     return () => navigator.geolocation.clearWatch(watchId);
   }, [isFollowModeActive]);
 
-  return { userLocation, hasInitialLocation, mapCenterCommand, setMapCenterCommand };
+  return { userLocation, mapCenterCommand, setMapCenterCommand };
 }

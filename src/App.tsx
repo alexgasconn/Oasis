@@ -8,6 +8,7 @@ import { CompassWidget } from './components/CompassWidget';
 import { Droplets, AlertTriangle, CheckCircle, Loader2, LocateFixed, Settings, X, WifiOff, Map as MapIcon, List as ListIcon } from 'lucide-react';
 import { Fountain } from './types';
 import { getDistanceFromLatLonInKm } from './utils/distance';
+import { DEFAULT_LOCATION } from './utils/location';
 import { filterFountainsByRating } from './utils/ratings';
 import { translations, Language, UnitSystem, formatDistance } from './translations';
 
@@ -147,8 +148,8 @@ function AppContent() {
 
   // Custom Hooks for Logic
   const [isFollowModeActive, setIsFollowModeActive] = useState(true);
-  const { userLocation, hasInitialLocation, mapCenterCommand, setMapCenterCommand } = useGeolocation(isFollowModeActive);
-  const targetLocation = customLocation || userLocation;
+  const { userLocation, mapCenterCommand, setMapCenterCommand } = useGeolocation(isFollowModeActive);
+  const targetLocation = customLocation || userLocation || DEFAULT_LOCATION;
   const { fountains: nearbyFountains, isLoading, error: fountainsError, retry: retryFountains } = useFountains(targetLocation, radiusKm);
   const deviceHeading = useDeviceOrientation(isCompassActive);
   useWakeLock(isWakeLockActive);
@@ -277,7 +278,7 @@ function AppContent() {
       {/* ── Hydration Safety Indicator ──────────────────────────────────── */}
       <HydrationIndicator
         targetLocation={targetLocation}
-        isCustom={!!customLocation}
+        isCustom={!!customLocation || !userLocation}
         nearestFountain={nearestFountain}
         minDistance={minDistance}
         isLoading={isLoading}
@@ -357,9 +358,11 @@ function AppContent() {
         ) : (
           <ListView
             fountains={fountains}
+            onClose={() => { haptic('selection'); setViewMode('map'); }}
+            offlinePad={!isOnline}
             onSelectFountain={handleFountainSelect}
             targetLocation={targetLocation}
-            isCustomLocation={!!customLocation}
+            isCustomLocation={!!customLocation || !userLocation}
             t={t}
             unitSystem={unitSystem}
             radiusKm={radiusKm}
